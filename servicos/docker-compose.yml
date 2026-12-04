@@ -1,0 +1,77 @@
+name: pedeja
+
+# Um serviço web por container, mais um container para o banco e outro para as imagens.
+# As portas 6001-6005 evitam conflito com outros projetos que usam 5001-5005.
+x-servico-python: &servico-python
+  build: ./dockerfiles/python
+  restart: always
+  environment:
+    - SERVIDOR_BANCO=banco
+    - USUARIO_BANCO=root
+    - SENHA_BANCO=admin
+    - NOME_BANCO=pedeja
+  depends_on:
+    banco:
+      condition: service_healthy
+
+services:
+  restaurantes:
+    <<: *servico-python
+    container_name: pedeja-restaurantes
+    hostname: restaurantes
+    volumes:
+      - ./restaurantes:/servico
+    command: python3 /servico/restaurantes.py
+    ports:
+      - "6001:5000"
+
+  cardapio:
+    <<: *servico-python
+    container_name: pedeja-cardapio
+    hostname: cardapio
+    volumes:
+      - ./cardapio:/servico
+    command: python3 /servico/cardapio.py
+    ports:
+      - "6002:5000"
+
+  pedidos:
+    <<: *servico-python
+    container_name: pedeja-pedidos
+    hostname: pedidos
+    volumes:
+      - ./pedidos:/servico
+    command: python3 /servico/pedidos.py
+    ports:
+      - "6003:5000"
+
+  banco:
+    image: mysql:8.4
+    container_name: pedeja-banco
+    hostname: banco
+    restart: always
+    environment:
+      - MYSQL_ROOT_PASSWORD=admin
+    volumes:
+      - ./banco:/docker-entrypoint-initdb.d:ro
+      - dados:/var/lib/mysql
+    ports:
+      - "6004:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-padmin"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  arquivos:
+    build: ./dockerfiles/nginx
+    container_name: pedeja-arquivos
+    hostname: arquivos
+    restart: always
+    volumes:
+      - ./imagens:/usr/share/nginx/html:ro
+    ports:
+      - "6005:80"
+
+volumes:
+  dados:
