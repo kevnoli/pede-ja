@@ -1,10 +1,47 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../api/servicos.dart';
 import '../gerenciador_estado.dart';
 import '../componentes/controle_usuario.dart';
 
-class Carrinho extends StatelessWidget {
+class Carrinho extends StatefulWidget {
   const Carrinho({super.key});
+
+  @override
+  State<Carrinho> createState() => _CarrinhoState();
+}
+
+class _CarrinhoState extends State<Carrinho> {
+  final _servico = ServicoPedidos();
+  bool _enviando = false;
+
+  Future<void> _finalizar(GerenciadorEstado estado) async {
+    final mensageiro = ScaffoldMessenger.of(context);
+    setState(() => _enviando = true);
+    try {
+      final pedido = await _servico.finalizar(
+        estado.usuario!,
+        estado.carrinho.map((entrada) => entrada['item']['id'] as int).toList(),
+      );
+      estado.finalizarPedido();
+      mensageiro.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Pedido nº ${pedido['id']} finalizado! Total: R\$ ${(pedido['total'] as num).toStringAsFixed(2).replaceAll('.', ',')}',
+          ),
+        ),
+      );
+    } catch (_) {
+      if (mounted) setState(() => _enviando = false);
+      mensageiro.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Não foi possível finalizar o pedido. Tente novamente.',
+          ),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -66,17 +103,17 @@ class Carrinho extends StatelessWidget {
                         ),
                         const SizedBox(height: 16),
                         FilledButton(
-                          onPressed: () {
-                            estado.finalizarPedido();
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'Pedido finalizado!',
-                                ),
-                              ),
-                            );
-                          },
-                          child: const Text('Finalizar pedido'),
+                          onPressed: _enviando
+                              ? null
+                              : () => _finalizar(estado),
+                          child: _enviando
+                              ? const SizedBox.square(
+                                  dimension: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Text('Finalizar pedido'),
                         ),
                       ],
                     ),

@@ -1,25 +1,77 @@
-# PedeJá
+# PedeJá — Avaliação II
 
-Projeto Flutter/Dart baseado nas estruturas utilizadas em sala.
+Aplicativo Flutter de pedidos em restaurantes (tema da Avaliação I), agora com **back-end em serviços web mantidos em containers Docker**. O arquivo `recursos/jsons/restaurantes.json` e as imagens locais foram removidos: todos os dados vêm do back-end.
 
-## Executar no VS Code
+## Arquitetura
 
-Este projeto deve ser executado no VS Code com um emulador Android. Instale Flutter 3.47 ou superior, Android Studio com Android SDK e Android Emulator, além das extensões Dart e Flutter do VS Code.
+```
+pede-ja/
+├── lib/                    front-end Flutter
+│   ├── api/servicos.dart   clientes HTTP dos serviços
+│   └── componentes/lista_paginada.dart   lista com lazy-loading
+└── servicos/               back-end
+    ├── docker-compose.yml
+    ├── restaurantes/       serviço de restaurantes (Flask)
+    ├── cardapio/           serviço de cardápio (Flask)
+    ├── pedidos/            serviço de pedidos (Flask)
+    ├── banco/pedeja.sql    estrutura e dados do MySQL
+    ├── imagens/            logotipos e fotos servidos pelo nginx
+    └── dockerfiles/        imagens Docker (python e nginx)
+```
 
-1. **Abra o projeto:** no VS Code, abra a pasta `pede-ja`, que contém o arquivo `pubspec.yaml`. No terminal integrado, execute `flutter pub get` para instalar as dependências.
-2. **Crie o emulador:** pressione **Ctrl+Shift+P**, escolha **Flutter: Launch Emulator** e depois **Create Android Emulator**. O emulador será criado e iniciado.
-5. **Execute o aplicativo:** pressione **F5**. O aplicativo será instalado e iniciado no emulador selecionado.
+Um serviço por container:
 
+| Container | Função | Porta |
+|---|---|---|
+| `pedeja-restaurantes` | Python/Flask — lista de restaurantes | 6001 |
+| `pedeja-cardapio` | Python/Flask — itens do cardápio de cada restaurante | 6002 |
+| `pedeja-pedidos` | Python/Flask — registra pedidos finalizados | 6003 |
+| `pedeja-banco` | MySQL 8.4 — banco `pedeja` | 6004 |
+| `pedeja-arquivos` | nginx — servidor de imagens | 6005 |
+
+### Endpoints
+
+- `GET :6001/<ultimo_id>/<tamanho_pagina>` — próxima página de restaurantes (id maior que `ultimo_id`).
+- `GET :6001/<id>` — um restaurante.
+- `GET :6002/<restaurante>/<ultimo_id>/<tamanho_pagina>` — próxima página de itens do restaurante.
+- `POST :6003/` com `{"email", "endereco", "itens": [ids]}` — registra o pedido. Preços e fretes são lidos do banco; o frete é cobrado uma vez por restaurante. Retorna `{id, subtotal, frete, total}`.
+- `GET :6005/<arquivo>` — imagens.
+- `GET /` em cada serviço Flask — descrição e versão.
+
+### Lazy-loading
+
+As listas de restaurantes e de itens usam paginação por cursor. O app pede uma página pequena (4 restaurantes ou 3 itens), guarda o `id` do último registro recebido e, quando a rolagem chega perto do fim, pede a próxima página a partir desse `id`. Uma página vazia indica o fim da lista. Se a página não preencher a tela, a próxima é buscada automaticamente. Puxar a lista para baixo recarrega desde o início. Em caso de falha de rede, a lista mostra o botão **Tentar novamente**.
+
+Para ver as páginas sendo pedidas: `docker logs -f pedeja-restaurantes` enquanto rola a lista.
+
+## Executar
+
+Requisitos: Docker com Docker Compose, Flutter 3.50 ou superior e Android Studio (Android SDK e emulador).
+
+1. **Back-end:**
+   ```bash
+   cd servicos
+   docker compose up -d --build
+   ```
+   Na primeira execução, o MySQL cria o banco a partir de `banco/pedeja.sql`. Teste com `curl http://localhost:6001/0/4`.
+2. **App:** na pasta `pede-ja`, execute `flutter pub get`, inicie o emulador Android (**Ctrl+Shift+P → Flutter: Launch Emulator** no VS Code) e pressione **F5** (ou `flutter run`).
+
+O app acessa o computador pelo endereço `10.0.2.2`, que o emulador Android usa para chegar à máquina hospedeira. Em um aparelho físico na mesma rede, use `flutter run --dart-define=SERVIDOR=http://<ip-do-computador>`.
+
+Para recriar o banco do zero (apaga os pedidos registrados): `docker compose down -v && docker compose up -d`.
 
 ## Funcionamento
 
-1. **Restaurantes:** lista os restaurantes disponíveis. Após o login, exibe o endereço fictício de entrega e os fretes.
-2. **Cardápio:** exibe nome, descrição e preço dos itens do restaurante selecionado. Usuários autenticados veem endereço e frete, podem adicionar itens e abrir o carrinho. Visitantes não veem endereço nem frete.
-3. **Carrinho:** exibe os itens, subtotal, frete e total e permite finalizar o pedido simulado.
+1. **Restaurantes:** lista paginada vinda do serviço `restaurantes`. Após o login, exibe o endereço de entrega e os fretes.
+2. **Cardápio:** itens paginados vindos do serviço `cardapio`, com fotos servidas pelo container `arquivos`. Usuários autenticados veem endereço e frete e podem adicionar itens ao carrinho. Itens sem foto mostram um ícone.
+3. **Carrinho:** exibe itens, subtotal, frete e total. **Finalizar pedido** envia o pedido ao serviço `pedidos`, que grava no MySQL e devolve o número do pedido e o total calculado no servidor.
 
-O aplicativo inicia deslogado. Toque no ícone de entrada e informe **mariosilva@gmail.com**, senha **123456**. O login é fictício e os dados de identificação ficam no código, como permitido no enunciado. O ícone de saída realiza o logoff. Visitantes podem consultar restaurantes e cardápios, mas não veem os controles do carrinho.
+O app inicia deslogado. Toque no ícone de entrada e informe **mariosilva@gmail.com**, senha **123456**. O login continua fictício, como na Avaliação I. O logoff limpa o carrinho.
 
-Os restaurantes e cardápios ficam em `recursos/jsons/restaurantes.json`. O carrinho funciona em memória; o logoff limpa os itens. O frete é somado uma vez por restaurante presente no pedido. A finalização limpa o carrinho, retorna aos restaurantes e mostra uma confirmação. Não há cobrança ou envio real de pedidos.
+Os três primeiros restaurantes são os da Avaliação I. Os demais foram adicionados ao banco para que a paginação fique visível; eles não têm logotipo nem fotos dos pratos. As fontes das fotos estão em `servicos/imagens/FONTES.md`.
 
-Os logotipos e fotos são assets locais em `recursos/imagens/`, exibidos com `Image.asset`. Os logotipos foram gerados com IA; as fotos ilustrativas foram obtidas na internet. As fontes estão em `recursos/imagens/FONTES.md`.
+Para ver os pedidos gravados:
 
+```bash
+docker exec pedeja-banco mysql -uroot -padmin --default-character-set=utf8mb4 pedeja -e "SELECT * FROM pedidos"
+```

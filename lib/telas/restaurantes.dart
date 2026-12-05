@@ -1,32 +1,17 @@
-import 'dart:convert';
+// ignore_for_file: constant_identifier_names
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../api/servicos.dart';
 import '../gerenciador_estado.dart';
 import '../componentes/controle_usuario.dart';
+import '../componentes/lista_paginada.dart';
 
-class Restaurantes extends StatefulWidget {
+const TAMANHO_PAGINA_RESTAURANTES = 4;
+
+class Restaurantes extends StatelessWidget {
   const Restaurantes({super.key});
 
-  @override
-  State<Restaurantes> createState() => _RestaurantesState();
-}
-
-class _RestaurantesState extends State<Restaurantes> {
-  late final Future<List<dynamic>> _restaurantes;
-
-  @override
-  void initState() {
-    super.initState();
-    _restaurantes = _carregarRestaurantes();
-  }
-
-  Future<List<dynamic>> _carregarRestaurantes() async {
-    final conteudo = await rootBundle.loadString(
-      'recursos/jsons/restaurantes.json',
-    );
-    return jsonDecode(conteudo)['restaurantes'] as List<dynamic>;
-  }
+  static final _servico = ServicoRestaurantes();
 
   @override
   Widget build(BuildContext context) {
@@ -60,56 +45,57 @@ class _RestaurantesState extends State<Restaurantes> {
             ),
           ),
           Expanded(
-            child: FutureBuilder<List<dynamic>>(
-              future: _restaurantes,
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return const Center(
-                    child: Text('Não foi possível carregar os restaurantes.'),
-                  );
-                }
-                if (!snapshot.hasData) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                final locais = snapshot.data!;
-                return ListView.separated(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
-                  itemCount: locais.length,
-                  separatorBuilder: (context, index) => const Divider(),
-                  itemBuilder: (context, index) {
-                    final local = locais[index] as Map<String, dynamic>;
-                    return ListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        vertical: 12,
-                        horizontal: 8,
+            child: ListaPaginada(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              mensagemVazia: 'Nenhum restaurante disponível.',
+              mensagemErro: 'Não foi possível carregar os restaurantes.',
+              buscarPagina: (ultimoId) => _servico.getRestaurantes(
+                ultimoId,
+                TAMANHO_PAGINA_RESTAURANTES,
+              ),
+              construirSeparador: (context, index) => const Divider(),
+              construirItem: (context, local) => ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: 12,
+                  horizontal: 8,
+                ),
+                leading: _Logo(local),
+                title: Text(local['nome'] as String),
+                subtitle: estado.usuario == null
+                    ? null
+                    : Text(
+                        'Frete: R\$ ${(local['frete'] as num).toStringAsFixed(2).replaceAll('.', ',')}',
                       ),
-                      leading: CircleAvatar(
-                        child: Image.asset(
-                          'recursos/imagens/restaurante_${local['id']}.png',
-                          width: 40,
-                          height: 40,
-                          fit: BoxFit.contain,
-                        ),
-                      ),
-                      title: Text(local['nome'] as String),
-                      subtitle: estado.usuario == null
-                          ? null
-                          : Text(
-                              'Frete: R\$ ${(local['frete'] as num).toStringAsFixed(2).replaceAll('.', ',')}',
-                            ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => estado.exibirItens(local),
-                    );
-                  },
-                );
-              },
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => estado.exibirItens(local),
+              ),
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _Logo extends StatelessWidget {
+  final Map<String, dynamic> local;
+
+  const _Logo(this.local);
+
+  @override
+  Widget build(BuildContext context) {
+    final logo = local['logo'] as String;
+    final inicial = Text((local['nome'] as String).substring(0, 1));
+    return CircleAvatar(
+      child: logo.isEmpty
+          ? inicial
+          : Image.network(
+              formatarURLArquivos(logo),
+              width: 40,
+              height: 40,
+              fit: BoxFit.contain,
+              errorBuilder: (context, erro, pilha) => inicial,
+            ),
     );
   }
 }
