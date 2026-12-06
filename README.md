@@ -8,7 +8,7 @@ Aplicativo Flutter de pedidos em restaurantes (tema da Avaliação I), agora com
 pede-ja/
 ├── lib/                    front-end Flutter
 │   ├── api/servicos.dart   clientes HTTP dos serviços
-│   └── componentes/lista_paginada.dart   lista com lazy-loading
+│   └── telas/              listas de restaurantes e cardápios com lazy-loading
 └── servicos/               back-end
     ├── docker-compose.yml
     ├── restaurantes/       serviço de restaurantes (Flask)

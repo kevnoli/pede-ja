@@ -46,7 +46,7 @@ class TelaPrincipal extends StatelessWidget {
       },
       child: switch (estado.exibicao) {
         EmExibicao.restaurantes => const Restaurantes(),
-        EmExibicao.itens => const Itens(),
+        EmExibicao.itens => Itens(key: ValueKey(estado.restaurante!['id'])),
         EmExibicao.carrinho => const Carrinho(),
       },
     );

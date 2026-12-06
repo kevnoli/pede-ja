@@ -1,6 +1,6 @@
 # Roteiro do vídeo — PedeJá, Avaliação II (máx. 4 min)
 
-Tempo estimado de fala: cerca de 3 min 30 s. Deixe antes o emulador aberto, os containers parados e um terminal pronto.
+Tempo estimado de fala: cerca de 3 min 30 s. Antes de gravar, deixe o app aberto na lista de restaurantes, os containers rodando e um terminal pronto.
 
 ## 1. Tema (0:00–0:30)
 **Tela:** app aberto na lista de restaurantes.
@@ -18,28 +18,28 @@ Tempo estimado de fala: cerca de 3 min 30 s. Deixe antes o emulador aberto, os c
 
 **Tela:** `lib/api/servicos.dart` e `git` mostrando `recursos/jsons` removido.
 
-> No app, apaguei o JSON e as imagens locais. Este arquivo faz as requisições HTTP para cada serviço, e as imagens agora são carregadas com Image.network a partir do nginx.
+> Removi o JSON do app e movi as fotos dos restaurantes e pratos para o back-end. Este arquivo faz as requisições HTTP para cada serviço, e o app carrega as fotos com Image.network a partir do nginx.
 
-## 3. Subindo o back-end (1:20–1:50)
+## 3. Conferindo o back-end (1:20–1:50)
 **Tela:** terminal.
 
 ```bash
 cd servicos
-docker compose up -d --build
-docker ps
+docker compose up -d
+docker compose ps
 curl http://localhost:6001/0/4
 ```
 
-> Com um comando sobem os cinco containers. Testando o serviço de restaurantes, ele devolve os quatro primeiros em JSON.
+> Aqui estão os cinco containers do projeto. Nesta requisição, o serviço de restaurantes devolve os quatro primeiros em JSON.
 
 ## 4. Lazy-loading (1:50–2:40)
-**Tela:** `lib/componentes/lista_paginada.dart`, depois o emulador lado a lado com `docker logs -f pedeja-restaurantes`.
+**Tela:** `lib/telas/restaurantes.dart`, depois o emulador lado a lado com `docker logs -f --tail 0 pedeja-restaurantes`.
 
-> O lazy-loading está neste componente. O app pede uma página pequena e guarda o id do último registro. Quando a rolagem chega perto do fim, ele pede a próxima página a partir desse id. Se vier uma página vazia, a lista acabou.
+> A tela usa um Stack para centralizar o indicador de carregamento sobre a lista. O app pede os primeiros quatro restaurantes e usa o id do último registro para buscar a próxima página quando a rolagem chega perto do fim. Uma página vazia sinaliza o fim da lista.
 
-**Ação:** reabrir o app e rolar a lista devagar.
+**Ação:** no app, voltar ao topo, puxar para atualizar e rolar a lista devagar.
 
-> Repare no log: primeiro chega o pedido da página que começa no zero, e conforme eu rolo aparecem as páginas a partir do 4 e do 8. O mesmo acontece no cardápio, de três em três itens.
+> No log, a primeira requisição começa no zero. As próximas usam os ids 4 e 8. Se a primeira página não preencher a tela, o app já busca a segunda. O cardápio também carrega em páginas, de três em três itens.
 
 **Ação:** abrir "Tempero Baiano" e rolar o cardápio.
 
@@ -51,7 +51,7 @@ curl http://localhost:6001/0/4
 **Tela:** terminal.
 
 ```bash
-docker exec pedeja-banco mysql -uroot -padmin --default-character-set=utf8mb4 pedeja -e "SELECT * FROM pedidos"
+docker exec pedeja-banco mysql -uroot -padmin --default-character-set=utf8mb4 pedeja -e "SELECT * FROM pedidos ORDER BY id DESC LIMIT 1"
 ```
 
 > E aqui está o pedido gravado no MySQL.
