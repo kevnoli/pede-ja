@@ -15,6 +15,7 @@ pede-ja/
     ├── cardapio/           serviço de cardápio (Flask)
     ├── pedidos/            serviço de pedidos (Flask)
     ├── banco/pedeja.sql    estrutura e dados do MySQL
+    ├── banco/pedeja_imagens.sql   imagens do catálogo de demonstração
     ├── imagens/            logotipos e fotos servidos pelo nginx
     └── dockerfiles/        imagens Docker (python e nginx)
 ```
@@ -68,7 +69,13 @@ Para recriar o banco do zero (apaga os pedidos registrados): `docker compose dow
 
 O app inicia deslogado. Toque no ícone de entrada e informe **mariosilva@gmail.com**, senha **123456**. O login continua fictício, como na Avaliação I. O logoff limpa o carrinho.
 
-Os três primeiros restaurantes são os da Avaliação I. Os demais foram adicionados ao banco para que a paginação fique visível; eles não têm logotipo nem fotos dos pratos. As fontes das fotos estão em `servicos/imagens/FONTES.md`.
+Os três primeiros restaurantes são os da Avaliação I. Os demais foram adicionados ao banco para demonstrar a paginação. Todos os restaurantes e pratos do catálogo têm imagens, com créditos em `servicos/imagens/FONTES.md`.
+
+Se o banco já estiver inicializado a partir de uma versão anterior, execute o comando a seguir na pasta `servicos` para preencher os arquivos de imagem que faltam:
+
+```bash
+docker compose exec -T banco mysql -uroot -padmin < banco/pedeja_imagens.sql
+```
 
 Para ver os pedidos gravados:
 
